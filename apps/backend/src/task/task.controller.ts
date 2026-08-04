@@ -10,9 +10,11 @@ import {
   HttpCode,
   HttpStatus,
   UseGuards,
+  Query,
 } from '@nestjs/common';
 import { TaskService } from './task.service';
-import { CreateTaskDto, UpdateTaskDto, TaskResponseDto } from './dto';
+import { TaskSearchService } from './task-search.service';
+import { CreateTaskDto, UpdateTaskDto, TaskResponseDto, SearchQueryDto, SearchResultDto } from './dto';
 
 interface AuthenticatedRequest {
   user?: { id: string };
@@ -21,13 +23,19 @@ interface AuthenticatedRequest {
 @Controller('tasks')
 @UseGuards()
 export class TaskController {
-  constructor(private taskService: TaskService) {}
+  constructor(private taskService: TaskService, private searchService: TaskSearchService) {}
 
   @Post()
   @HttpCode(HttpStatus.CREATED)
   async create(@Req() req: AuthenticatedRequest, @Body() dto: CreateTaskDto): Promise<TaskResponseDto> {
     const userId = req.user!.id;
     return this.taskService.createTask(userId, dto);
+  }
+
+  @Get('search/advanced')
+  async search(@Req() req: AuthenticatedRequest, @Query() query: SearchQueryDto): Promise<SearchResultDto> {
+    const userId = req.user!.id;
+    return this.searchService.search(userId, query);
   }
 
   @Get()
