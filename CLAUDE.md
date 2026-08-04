@@ -49,6 +49,50 @@ unless verified by actual command output.
 Must compile before continuing.
 
 No phase may start with existing compile errors.
+
+## Git Repository Rules
+
+### Monorepo Structure
+This is a **single-repository monorepo**. Only the root directory contains a Git repository.
+
+### Forbidden Operations
+**NEVER run `git init` in:**
+- `apps/backend`
+- `apps/frontend`
+- `packages/shared`
+- Any subdirectory of the root repository
+
+Only the repository root (`INI_ToDoManager_V2/`) may contain a `.git` directory.
+
+### Verification Command
+Before completing any phase, verify repository integrity:
+
+```powershell
+Get-ChildItem -Recurse -Force -Filter ".git" -Directory
+```
+
+**Expected result:** Only `INI_ToDoManager_V2/.git` should appear
+
+Any nested `.git` directories indicate a configuration error that must be fixed immediately.
+
+### Why This Rule Exists
+- Nested Git repositories break version control operations
+- CI/CD pipelines fail with nested repositories
+- Git history becomes corrupted
+- Team collaboration breaks
+
+### If Nested Repository Detected
+```powershell
+# Remove the nested repository
+Remove-Item -Recurse -Force <package-path>/.git
+
+# Re-add to root repository
+git add <package-path>/
+git commit -m "Add <package> to monorepo"
+
+# Verify only root .git remains
+Get-ChildItem -Recurse -Force -Filter ".git" -Directory
+```
 Repository Rules
 Scope
 Claude may only modify files inside:
