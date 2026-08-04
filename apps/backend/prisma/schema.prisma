@@ -1,0 +1,103 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// Enums for type safety
+enum Priority {
+  LOW
+  MEDIUM
+  HIGH
+}
+
+enum TaskStatus {
+  PENDING
+  COMPLETED
+}
+
+enum ProjectStatus {
+  ACTIVE
+  ARCHIVED
+}
+
+// User entity - Identity Context
+model User {
+  id                String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  email             String     @unique
+  authProvider      String     @map("auth_provider")
+  providerUserId    String     @map("provider_user_id")
+  name              String?
+  avatarUrl         String?    @map("avatar_url")
+  createdAt         DateTime   @default(now()) @map("created_at") @db.Timestamp(3)
+  updatedAt         DateTime   @updatedAt @map("updated_at") @db.Timestamp(3)
+  deletedAt         DateTime?  @map("deleted_at") @db.Timestamp(3)
+
+  // Relations
+  tasks             Task[]
+  projects          Project[]
+
+  @@unique([authProvider, providerUserId], map: "unique_auth_provider_user_id")
+  @@index([email], map: "idx_users_email")
+  @@index([deletedAt], map: "idx_users_deleted_at")
+  @@map("users")
+}
+
+// Task entity - Task Management Context
+model Task {
+  id                String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId            String     @map("user_id") @db.Uuid
+  title             String     @db.VarChar(200)
+  description       String?    @db.VarChar(500)
+  priority          Priority   @default(MEDIUM)
+  dueDate           DateTime?  @map("due_date") @db.Date
+  status            TaskStatus @default(PENDING)
+  completedAt       DateTime?  @map("completed_at") @db.Timestamp(3)
+  tags              String[]   @default([])
+  version           Int        @default(1)
+  createdAt         DateTime   @default(now()) @map("created_at") @db.Timestamp(3)
+  updatedAt         DateTime   @updatedAt @map("updated_at") @db.Timestamp(3)
+  deletedAt         DateTime?  @map("deleted_at") @db.Timestamp(3)
+
+  // Relations
+  user              User       @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  projects          Project[]  @relation("ProjectTasks")
+
+  @@index([userId], map: "idx_tasks_user_id")
+  @@index([userId, dueDate], map: "idx_tasks_user_due_date")
+  @@index([userId, priority], map: "idx_tasks_user_priority")
+  @@index([userId, status], map: "idx_tasks_user_status")
+  @@index([userId, status, dueDate], map: "idx_tasks_user_status_due")
+  @@index([deletedAt], map: "idx_tasks_deleted_at")
+  @@index([userId, version], map: "idx_tasks_version")
+  @@map("tasks")
+}
+
+// Project entity - Task Management Context
+model Project {
+  id                String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId            String        @map("user_id") @db.Uuid
+  name              String        @db.VarChar(100)
+  description       String?       @db.VarChar(500)
+  color             String?       @db.VarChar(7)
+  status            ProjectStatus @default(ACTIVE)
+  createdAt         DateTime      @default(now()) @map("created_at") @db.Timestamp(3)
+  updatedAt         DateTime      @updatedAt @map("updated_at") @db.Timestamp(3)
+  archivedAt        DateTime?     @map("archived_at") @db.Timestamp(3)
+
+  // Relations
+  user              User          @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  tasks             Task[]        @relation("ProjectTasks")
+
+  @@unique([userId, name], map: "unique_user_project_name")
+  @@index([userId], map: "idx_projects_user_id")
+  @@index([userId, status], map: "idx_projects_user_status")
+  @@index([createdAt], map: "idx_projects_created_at")
+  @@map("projects")
+}
