@@ -27,6 +27,18 @@ enum ProjectStatus {
   ARCHIVED
 }
 
+enum NotificationType {
+  TASK_OVERDUE
+  TASK_DUE_SOON
+  TASK_COMPLETED
+  PROJECT_ARCHIVED
+}
+
+enum NotificationStatus {
+  UNREAD
+  READ
+}
+
 // User entity - Identity Context
 model User {
   id                String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
@@ -42,6 +54,7 @@ model User {
   // Relations
   tasks             Task[]
   projects          Project[]
+  notifications     Notification[]
 
   @@unique([authProvider, providerUserId], map: "unique_auth_provider_user_id")
   @@index([email], map: "idx_users_email")
@@ -100,4 +113,29 @@ model Project {
   @@index([userId, status], map: "idx_projects_user_status")
   @@index([createdAt], map: "idx_projects_created_at")
   @@map("projects")
+}
+
+// Notification entity - Notification Context
+model Notification {
+  id                String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId            String             @map("user_id") @db.Uuid
+  type              NotificationType   @map("type")
+  status            NotificationStatus @default(UNREAD) @map("status")
+  title             String             @db.VarChar(200)
+  message           String             @db.VarChar(500)
+  data              Json?              @db.Json
+  taskId            String?            @map("task_id") @db.Uuid
+  projectId         String?            @map("project_id") @db.Uuid
+  readAt            DateTime?          @map("read_at") @db.Timestamp(3)
+  createdAt         DateTime           @default(now()) @map("created_at") @db.Timestamp(3)
+  updatedAt         DateTime           @updatedAt @map("updated_at") @db.Timestamp(3)
+
+  // Relations
+  user              User               @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  @@index([userId], map: "idx_notifications_user_id")
+  @@index([userId, status], map: "idx_notifications_user_status")
+  @@index([createdAt], map: "idx_notifications_created_at")
+  @@index([userId, readAt], map: "idx_notifications_user_read")
+  @@map("notifications")
 }
