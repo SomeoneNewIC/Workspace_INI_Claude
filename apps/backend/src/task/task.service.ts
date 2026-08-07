@@ -1,123 +1,70 @@
-import { Injectable, ForbiddenException, NotFoundException } from '@nestjs/common';
+import { Injectable, ForbiddenException, NotFoundException, Inject } from '@nestjs/common';
 import { Priority } from '@prisma/client';
 import { PrismaService } from '@/database/prisma.service';
+import { ITaskRepository } from '@/database/repository.interface';
 import { CreateTaskDto, UpdateTaskDto, TaskResponseDto } from './dto';
 
 @Injectable()
 export class TaskService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    @Inject('TASK_REPOSITORY') private repository: ITaskRepository,
+  ) {}
 
   async createTask(userId: string, dto: CreateTaskDto): Promise<TaskResponseDto> {
-    const task = await this.prisma.task.create({
-      data: {
-        userId,
-        title: dto.title,
-        description: dto.description,
-        priority: (dto.priority as Priority) || Priority.MEDIUM,
-        dueDate: dto.dueDate ? new Date(dto.dueDate) : undefined,
-        tags: dto.tags || [],
-      },
-    });
-
+    const task = await this.repository.create(userId, dto);
     return this.mapToResponse(task);
   }
 
   async getTask(userId: string, taskId: string): Promise<TaskResponseDto> {
-    const task = await this.prisma.task.findUnique({
-      where: { id: taskId },
-    });
+    const task = await this.repository.findUnique(userId, taskId);
 
     if (!task) {
       throw new NotFoundException('Task not found');
     }
-
-    this.verifyOwnership(task.userId, userId);
 
     return this.mapToResponse(task);
   }
 
   async getUserTasks(userId: string): Promise<TaskResponseDto[]> {
-    const tasks = await this.prisma.task.findMany({
-      where: {
-        userId,
-        deletedAt: null,
-      },
-      orderBy: { createdAt: 'desc' },
-    });
-
+    const tasks = await this.repository.findMany(userId);
     return tasks.map(t => this.mapToResponse(t));
   }
 
   async updateTask(userId: string, taskId: string, dto: UpdateTaskDto): Promise<TaskResponseDto> {
-    const task = await this.prisma.task.findUnique({
-      where: { id: taskId },
-    });
+    const task = await this.repository.findUnique(userId, taskId);
 
     if (!task) {
       throw new NotFoundException('Task not found');
     }
 
-    this.verifyOwnership(task.userId, userId);
-
-    const updated = await this.prisma.task.update({
-      where: { id: taskId },
-      data: {
-        title: dto.title,
-        description: dto.description,
-        priority: dto.priority as Priority | undefined,
-        dueDate: dto.dueDate ? new Date(dto.dueDate) : undefined,
-        tags: dto.tags,
-      },
-    });
-
+    const updated = await this.repository.update(userId, taskId, dto);
     return this.mapToResponse(updated);
   }
 
   async completeTask(userId: string, taskId: string): Promise<TaskResponseDto> {
-    const task = await this.prisma.task.findUnique({
-      where: { id: taskId },
-    });
+    const task = await this.repository.findUnique(userId, taskId);
 
     if (!task) {
       throw new NotFoundException('Task not found');
     }
 
-    this.verifyOwnership(task.userId, userId);
-
-    const updated = await this.prisma.task.update({
-      where: { id: taskId },
-      data: {
-        status: 'COMPLETED' as any,
-        completedAt: new Date(),
-      },
+    const updated = await this.repository.update(userId, taskId, {
+      status: 'COMPLETED',
+      completedAt: new Date(),
     });
 
     return this.mapToResponse(updated);
   }
 
   async deleteTask(userId: string, taskId: string): Promise<void> {
-    const task = await this.prisma.task.findUnique({
-      where: { id: taskId },
-    });
+    const task = await this.repository.findUnique(userId, taskId);
 
     if (!task) {
       throw new NotFoundException('Task not found');
     }
 
-    this.verifyOwnership(task.userId, userId);
-
-    await this.prisma.task.update({
-      where: { id: taskId },
-      data: {
-        deletedAt: new Date(),
-      },
-    });
-  }
-
-  private verifyOwnership(resourceUserId: string, authenticatedUserId: string): void {
-    if (resourceUserId !== authenticatedUserId) {
-      throw new ForbiddenException('You do not have permission');
-    }
+    await this.repository.delete(userId, taskId);
   }
 
   private mapToResponse(task: any): TaskResponseDto {

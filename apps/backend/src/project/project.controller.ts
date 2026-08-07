@@ -12,6 +12,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ProjectService } from './project.service';
+import { JwtGuard } from '@/auth/jwt.guard';
 import { CreateProjectDto, UpdateProjectDto, ProjectResponseDto } from './dto';
 
 interface AuthenticatedRequest {
@@ -19,7 +20,7 @@ interface AuthenticatedRequest {
 }
 
 @Controller('projects')
-@UseGuards()
+@UseGuards(JwtGuard)
 export class ProjectController {
   constructor(private projectService: ProjectService) {}
 

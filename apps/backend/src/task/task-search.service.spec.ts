@@ -1,10 +1,10 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { TaskSearchService } from './task-search.service';
-import { PrismaService } from '@/database/prisma.service';
+import { ITaskRepository } from '@/database/repository.interface';
 
 describe('TaskSearchService', () => {
   let service: TaskSearchService;
-  let prisma: PrismaService;
+  let mockRepository: jest.Mocked<ITaskRepository>;
 
   const mockUserId = '550e8400-e29b-41d4-a716-446655440000';
   const mockProjectId = '550e8400-e29b-41d4-a716-446655440001';
@@ -45,29 +45,40 @@ describe('TaskSearchService', () => {
   ];
 
   beforeEach(async () => {
+    mockRepository = {
+      create: jest.fn(),
+      findMany: jest.fn(),
+      findUnique: jest.fn(),
+      findFirst: jest.fn(),
+      update: jest.fn(),
+      delete: jest.fn(),
+      search: jest.fn(),
+    };
+
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         TaskSearchService,
         {
-          provide: PrismaService,
-          useValue: {
-            task: {
-              findMany: jest.fn(),
-              count: jest.fn(),
-            },
-          },
+          provide: 'TASK_REPOSITORY',
+          useValue: mockRepository,
         },
       ],
     }).compile();
 
     service = module.get<TaskSearchService>(TaskSearchService);
-    prisma = module.get<PrismaService>(PrismaService);
   });
 
   describe('search', () => {
     it('should search tasks without filters', async () => {
-      (prisma.task.findMany as jest.Mock).mockResolvedValueOnce(mockTasks);
-      (prisma.task.count as jest.Mock).mockResolvedValueOnce(2);
+      mockRepository.search.mockResolvedValueOnce({
+        items: mockTasks,
+        page: 1,
+        limit: 10,
+        total: 2,
+        totalPages: 1,
+        hasNextPage: false,
+        hasPrevPage: false,
+      });
 
       const result = await service.search(mockUserId, {});
 
@@ -78,8 +89,15 @@ describe('TaskSearchService', () => {
     });
 
     it('should search by title', async () => {
-      (prisma.task.findMany as jest.Mock).mockResolvedValueOnce([mockTasks[0]]);
-      (prisma.task.count as jest.Mock).mockResolvedValueOnce(1);
+      mockRepository.search.mockResolvedValueOnce({
+        items: [mockTasks[0]],
+        page: 1,
+        limit: 10,
+        total: 1,
+        totalPages: 1,
+        hasNextPage: false,
+        hasPrevPage: false,
+      });
 
       const result = await service.search(mockUserId, { search: 'project' });
 
@@ -88,8 +106,15 @@ describe('TaskSearchService', () => {
     });
 
     it('should search by description', async () => {
-      (prisma.task.findMany as jest.Mock).mockResolvedValueOnce([mockTasks[0]]);
-      (prisma.task.count as jest.Mock).mockResolvedValueOnce(1);
+      mockRepository.search.mockResolvedValueOnce({
+        items: [mockTasks[0]],
+        page: 1,
+        limit: 10,
+        total: 1,
+        totalPages: 1,
+        hasNextPage: false,
+        hasPrevPage: false,
+      });
 
       const result = await service.search(mockUserId, { search: 'Q3' });
 
@@ -98,18 +123,32 @@ describe('TaskSearchService', () => {
     });
 
     it('should filter by status', async () => {
-      (prisma.task.findMany as jest.Mock).mockResolvedValueOnce(mockTasks);
-      (prisma.task.count as jest.Mock).mockResolvedValueOnce(2);
+      mockRepository.search.mockResolvedValueOnce({
+        items: mockTasks,
+        page: 1,
+        limit: 10,
+        total: 2,
+        totalPages: 1,
+        hasNextPage: false,
+        hasPrevPage: false,
+      });
 
       const result = await service.search(mockUserId, { status: 'PENDING' });
 
       expect(result.data).toHaveLength(2);
-      expect(result.data.every(t => t.status === 'PENDING')).toBe(true);
+      expect(result.data.every((t) => t.status === 'PENDING')).toBe(true);
     });
 
     it('should filter by priority', async () => {
-      (prisma.task.findMany as jest.Mock).mockResolvedValueOnce([mockTasks[0]]);
-      (prisma.task.count as jest.Mock).mockResolvedValueOnce(1);
+      mockRepository.search.mockResolvedValueOnce({
+        items: [mockTasks[0]],
+        page: 1,
+        limit: 10,
+        total: 1,
+        totalPages: 1,
+        hasNextPage: false,
+        hasPrevPage: false,
+      });
 
       const result = await service.search(mockUserId, { priority: 'HIGH' });
 
@@ -118,8 +157,15 @@ describe('TaskSearchService', () => {
     });
 
     it('should filter by project', async () => {
-      (prisma.task.findMany as jest.Mock).mockResolvedValueOnce([mockTasks[0]]);
-      (prisma.task.count as jest.Mock).mockResolvedValueOnce(1);
+      mockRepository.search.mockResolvedValueOnce({
+        items: [mockTasks[0]],
+        page: 1,
+        limit: 10,
+        total: 1,
+        totalPages: 1,
+        hasNextPage: false,
+        hasPrevPage: false,
+      });
 
       const result = await service.search(mockUserId, { projectId: mockProjectId });
 
@@ -128,8 +174,15 @@ describe('TaskSearchService', () => {
     });
 
     it('should filter by tags', async () => {
-      (prisma.task.findMany as jest.Mock).mockResolvedValueOnce([mockTasks[0]]);
-      (prisma.task.count as jest.Mock).mockResolvedValueOnce(1);
+      mockRepository.search.mockResolvedValueOnce({
+        items: [mockTasks[0]],
+        page: 1,
+        limit: 10,
+        total: 1,
+        totalPages: 1,
+        hasNextPage: false,
+        hasPrevPage: false,
+      });
 
       const result = await service.search(mockUserId, { tags: 'report' });
 
@@ -138,8 +191,15 @@ describe('TaskSearchService', () => {
     });
 
     it('should filter by due date range', async () => {
-      (prisma.task.findMany as jest.Mock).mockResolvedValueOnce([mockTasks[0]]);
-      (prisma.task.count as jest.Mock).mockResolvedValueOnce(1);
+      mockRepository.search.mockResolvedValueOnce({
+        items: [mockTasks[0]],
+        page: 1,
+        limit: 10,
+        total: 1,
+        totalPages: 1,
+        hasNextPage: false,
+        hasPrevPage: false,
+      });
 
       const result = await service.search(mockUserId, {
         dueDateFrom: '2026-09-01',
@@ -151,8 +211,15 @@ describe('TaskSearchService', () => {
     });
 
     it('should support pagination', async () => {
-      (prisma.task.findMany as jest.Mock).mockResolvedValueOnce([mockTasks[0]]);
-      (prisma.task.count as jest.Mock).mockResolvedValueOnce(2);
+      mockRepository.search.mockResolvedValueOnce({
+        items: [mockTasks[0]],
+        page: 1,
+        limit: 1,
+        total: 2,
+        totalPages: 2,
+        hasNextPage: true,
+        hasPrevPage: false,
+      });
 
       const result = await service.search(mockUserId, { page: 1, limit: 1 });
 
@@ -166,8 +233,15 @@ describe('TaskSearchService', () => {
     });
 
     it('should calculate pagination correctly for last page', async () => {
-      (prisma.task.findMany as jest.Mock).mockResolvedValueOnce([mockTasks[1]]);
-      (prisma.task.count as jest.Mock).mockResolvedValueOnce(2);
+      mockRepository.search.mockResolvedValueOnce({
+        items: [mockTasks[1]],
+        page: 2,
+        limit: 1,
+        total: 2,
+        totalPages: 2,
+        hasNextPage: false,
+        hasPrevPage: true,
+      });
 
       const result = await service.search(mockUserId, { page: 2, limit: 1 });
 
@@ -178,18 +252,34 @@ describe('TaskSearchService', () => {
     });
 
     it('should sort by creation date descending', async () => {
-      (prisma.task.findMany as jest.Mock).mockResolvedValueOnce([mockTasks[1], mockTasks[0]]);
-      (prisma.task.count as jest.Mock).mockResolvedValueOnce(2);
+      mockRepository.search.mockResolvedValueOnce({
+        items: [mockTasks[1], mockTasks[0]],
+        page: 1,
+        limit: 10,
+        total: 2,
+        totalPages: 1,
+        hasNextPage: false,
+        hasPrevPage: false,
+      });
 
       const result = await service.search(mockUserId, { sortBy: 'createdAt', sortOrder: 'desc' });
 
       expect(result.data).toHaveLength(2);
-      expect(result.data[0].createdAt.getTime()).toBeGreaterThan(result.data[1].createdAt.getTime());
+      expect(result.data[0].createdAt.getTime()).toBeGreaterThan(
+        result.data[1].createdAt.getTime(),
+      );
     });
 
     it('should sort by priority ascending', async () => {
-      (prisma.task.findMany as jest.Mock).mockResolvedValueOnce([mockTasks[1], mockTasks[0]]);
-      (prisma.task.count as jest.Mock).mockResolvedValueOnce(2);
+      mockRepository.search.mockResolvedValueOnce({
+        items: [mockTasks[1], mockTasks[0]],
+        page: 1,
+        limit: 10,
+        total: 2,
+        totalPages: 1,
+        hasNextPage: false,
+        hasPrevPage: false,
+      });
 
       const result = await service.search(mockUserId, { sortBy: 'priority', sortOrder: 'asc' });
 
@@ -197,29 +287,52 @@ describe('TaskSearchService', () => {
     });
 
     it('should exclude deleted tasks', async () => {
-      (prisma.task.findMany as jest.Mock).mockResolvedValueOnce([mockTasks[0]]);
-      (prisma.task.count as jest.Mock).mockResolvedValueOnce(1);
+      mockRepository.search.mockResolvedValueOnce({
+        items: [mockTasks[0]],
+        page: 1,
+        limit: 10,
+        total: 1,
+        totalPages: 1,
+        hasNextPage: false,
+        hasPrevPage: false,
+      });
 
       const result = await service.search(mockUserId, {});
 
-      expect(result.data.every(t => t.deletedAt === null)).toBe(true);
+      expect(result.data.every((t) => t.deletedAt === null)).toBe(true);
     });
 
     it('should enforce user isolation', async () => {
-      (prisma.task.findMany as jest.Mock).mockResolvedValueOnce([]);
-      (prisma.task.count as jest.Mock).mockResolvedValueOnce(0);
+      mockRepository.search.mockResolvedValueOnce({
+        items: [],
+        page: 1,
+        limit: 10,
+        total: 0,
+        totalPages: 0,
+        hasNextPage: false,
+        hasPrevPage: false,
+      });
 
       const otherUserId = '550e8400-e29b-41d4-a716-446655440999';
       const result = await service.search(otherUserId, {});
 
-      const callArgs = (prisma.task.findMany as jest.Mock).mock.calls[0][0];
-      expect(callArgs.where.userId).toBe(otherUserId);
       expect(result.data).toHaveLength(0);
+      expect(mockRepository.search).toHaveBeenCalledWith(
+        otherUserId,
+        expect.objectContaining({ page: 1, limit: 10 }),
+      );
     });
 
     it('should handle multiple filters together', async () => {
-      (prisma.task.findMany as jest.Mock).mockResolvedValueOnce([mockTasks[0]]);
-      (prisma.task.count as jest.Mock).mockResolvedValueOnce(1);
+      mockRepository.search.mockResolvedValueOnce({
+        items: [mockTasks[0]],
+        page: 1,
+        limit: 10,
+        total: 1,
+        totalPages: 1,
+        hasNextPage: false,
+        hasPrevPage: false,
+      });
 
       const result = await service.search(mockUserId, {
         status: 'PENDING',
@@ -234,8 +347,15 @@ describe('TaskSearchService', () => {
     });
 
     it('should handle empty results', async () => {
-      (prisma.task.findMany as jest.Mock).mockResolvedValueOnce([]);
-      (prisma.task.count as jest.Mock).mockResolvedValueOnce(0);
+      mockRepository.search.mockResolvedValueOnce({
+        items: [],
+        page: 1,
+        limit: 10,
+        total: 0,
+        totalPages: 0,
+        hasNextPage: false,
+        hasPrevPage: false,
+      });
 
       const result = await service.search(mockUserId, { search: 'nonexistent' });
 
@@ -246,14 +366,25 @@ describe('TaskSearchService', () => {
     });
 
     it('should default to page 1 and limit 10', async () => {
-      (prisma.task.findMany as jest.Mock).mockResolvedValueOnce(mockTasks);
-      (prisma.task.count as jest.Mock).mockResolvedValueOnce(2);
+      mockRepository.search.mockResolvedValueOnce({
+        items: mockTasks,
+        page: 1,
+        limit: 10,
+        total: 2,
+        totalPages: 1,
+        hasNextPage: false,
+        hasPrevPage: false,
+      });
 
       const result = await service.search(mockUserId, {});
 
-      const callArgs = (prisma.task.findMany as jest.Mock).mock.calls[0][0];
-      expect(callArgs.skip).toBe(0);
-      expect(callArgs.take).toBe(10);
+      expect(mockRepository.search).toHaveBeenCalledWith(
+        mockUserId,
+        expect.objectContaining({
+          page: 1,
+          limit: 10,
+        }),
+      );
       expect(result.meta.page).toBe(1);
       expect(result.meta.limit).toBe(10);
     });

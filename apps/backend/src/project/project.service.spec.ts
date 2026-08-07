@@ -1,15 +1,15 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
+import { ConflictException, NotFoundException } from '@nestjs/common';
 import { ProjectService } from './project.service';
+import { IProjectRepository } from '@/database/repository.interface';
 import { PrismaService } from '@/database/prisma.service';
 
 describe('ProjectService', () => {
   let service: ProjectService;
-  let prisma: PrismaService;
+  let mockRepository: jest.Mocked<IProjectRepository>;
 
   const mockUserId = '550e8400-e29b-41d4-a716-446655440000';
   const mockProjectId = '550e8400-e29b-41d4-a716-446655440001';
-  const mockOtherUserId = '550e8400-e29b-41d4-a716-446655440002';
 
   const mockProject = {
     id: mockProjectId,
@@ -24,32 +24,36 @@ describe('ProjectService', () => {
   };
 
   beforeEach(async () => {
+    mockRepository = {
+      create: jest.fn(),
+      findMany: jest.fn(),
+      findUnique: jest.fn(),
+      findFirst: jest.fn(),
+      update: jest.fn(),
+      delete: jest.fn(),
+    };
+
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         ProjectService,
         {
+          provide: 'PROJECT_REPOSITORY',
+          useValue: mockRepository,
+        },
+        {
           provide: PrismaService,
-          useValue: {
-            project: {
-              create: jest.fn(),
-              findUnique: jest.fn(),
-              findMany: jest.fn(),
-              update: jest.fn(),
-              findFirst: jest.fn(),
-            },
-          },
+          useValue: {},
         },
       ],
     }).compile();
 
     service = module.get<ProjectService>(ProjectService);
-    prisma = module.get<PrismaService>(PrismaService);
   });
 
   describe('createProject', () => {
     it('should create project successfully', async () => {
-      (prisma.project.findFirst as jest.Mock).mockResolvedValueOnce(null);
-      (prisma.project.create as jest.Mock).mockResolvedValueOnce(mockProject);
+      mockRepository.findFirst.mockResolvedValueOnce(null);
+      mockRepository.create.mockResolvedValueOnce(mockProject);
 
       const result = await service.createProject(mockUserId, {
         name: 'Test Project',
@@ -59,11 +63,11 @@ describe('ProjectService', () => {
 
       expect(result.id).toEqual(mockProjectId);
       expect(result.name).toEqual('Test Project');
-      expect(prisma.project.create).toHaveBeenCalled();
+      expect(mockRepository.create).toHaveBeenCalled();
     });
 
     it('should throw ConflictException on duplicate name', async () => {
-      (prisma.project.findFirst as jest.Mock).mockResolvedValueOnce(mockProject);
+      mockRepository.findFirst.mockResolvedValueOnce(mockProject);
 
       await expect(
         service.createProject(mockUserId, {
@@ -75,7 +79,7 @@ describe('ProjectService', () => {
 
   describe('getProject', () => {
     it('should get project successfully', async () => {
-      (prisma.project.findUnique as jest.Mock).mockResolvedValueOnce(mockProject);
+      mockRepository.findUnique.mockResolvedValueOnce(mockProject);
 
       const result = await service.getProject(mockUserId, mockProjectId);
 
@@ -84,62 +88,62 @@ describe('ProjectService', () => {
     });
 
     it('should throw NotFoundException when project does not exist', async () => {
-      (prisma.project.findUnique as jest.Mock).mockResolvedValueOnce(null);
+      mockRepository.findUnique.mockResolvedValueOnce(null);
 
       await expect(service.getProject(mockUserId, mockProjectId)).rejects.toThrow(
         NotFoundException,
-      );
-    });
-
-    it('should throw ForbiddenException on ownership mismatch', async () => {
-      (prisma.project.findUnique as jest.Mock).mockResolvedValueOnce(mockProject);
-
-      await expect(service.getProject(mockOtherUserId, mockProjectId)).rejects.toThrow(
-        ForbiddenException,
       );
     });
   });
 
   describe('listProjects', () => {
     it('should list user projects', async () => {
-      (prisma.project.findMany as jest.Mock).mockResolvedValueOnce([mockProject]);
+      mockRepository.findMany.mockResolvedValueOnce([mockProject]);
 
       const result = await service.listProjects(mockUserId);
 
       expect(result).toHaveLength(1);
       expect(result[0].id).toEqual(mockProjectId);
-      expect(prisma.project.findMany).toHaveBeenCalledWith({
-        where: { userId: mockUserId, archivedAt: null },
-        orderBy: { createdAt: 'desc' },
-      });
+      expect(mockRepository.findMany).toHaveBeenCalledWith(mockUserId);
+    });
+
+    it('should return empty list when user has no projects', async () => {
+      mockRepository.findMany.mockResolvedValueOnce([]);
+
+      const result = await service.listProjects(mockUserId);
+
+      expect(result).toHaveLength(0);
     });
   });
 
   describe('updateProject', () => {
     it('should update project successfully', async () => {
-      const updated = { ...mockProject, name: 'Updated' };
-      (prisma.project.findUnique as jest.Mock).mockResolvedValueOnce(mockProject);
-      (prisma.project.findFirst as jest.Mock).mockResolvedValueOnce(null);
-      (prisma.project.update as jest.Mock).mockResolvedValueOnce(updated);
+      const updated = { ...mockProject, name: 'Updated Project' };
+      mockRepository.findUnique.mockResolvedValueOnce(mockProject);
+      mockRepository.findFirst.mockResolvedValueOnce(null);
+      mockRepository.update.mockResolvedValueOnce(updated);
 
       const result = await service.updateProject(mockUserId, mockProjectId, {
-        name: 'Updated',
+        name: 'Updated Project',
       });
 
-      expect(result.name).toEqual('Updated');
+      expect(result.name).toEqual('Updated Project');
     });
 
-    it('should throw ForbiddenException on ownership mismatch during update', async () => {
-      (prisma.project.findUnique as jest.Mock).mockResolvedValueOnce(mockProject);
+    it('should throw NotFoundException if project does not exist', async () => {
+      mockRepository.findUnique.mockResolvedValueOnce(null);
 
       await expect(
-        service.updateProject(mockOtherUserId, mockProjectId, { name: 'Updated' }),
-      ).rejects.toThrow(ForbiddenException);
+        service.updateProject(mockUserId, mockProjectId, { name: 'Updated' }),
+      ).rejects.toThrow(NotFoundException);
     });
 
     it('should throw ConflictException on duplicate name during update', async () => {
-      (prisma.project.findUnique as jest.Mock).mockResolvedValueOnce(mockProject);
-      (prisma.project.findFirst as jest.Mock).mockResolvedValueOnce(mockProject);
+      mockRepository.findUnique.mockResolvedValueOnce(mockProject);
+      mockRepository.findFirst.mockResolvedValueOnce({
+        ...mockProject,
+        id: 'different-id',
+      });
 
       await expect(
         service.updateProject(mockUserId, mockProjectId, { name: 'Duplicate Name' }),
@@ -148,9 +152,9 @@ describe('ProjectService', () => {
   });
 
   describe('deleteProject', () => {
-    it('should delete project (soft delete)', async () => {
-      (prisma.project.findUnique as jest.Mock).mockResolvedValueOnce(mockProject);
-      (prisma.project.update as jest.Mock).mockResolvedValueOnce({
+    it('should delete project (soft delete to archived)', async () => {
+      mockRepository.findUnique.mockResolvedValueOnce(mockProject);
+      mockRepository.delete.mockResolvedValueOnce({
         ...mockProject,
         status: 'ARCHIVED',
         archivedAt: new Date(),
@@ -158,20 +162,14 @@ describe('ProjectService', () => {
 
       await service.deleteProject(mockUserId, mockProjectId);
 
-      expect(prisma.project.update).toHaveBeenCalledWith({
-        where: { id: mockProjectId },
-        data: {
-          status: 'ARCHIVED',
-          archivedAt: expect.any(Date),
-        },
-      });
+      expect(mockRepository.delete).toHaveBeenCalledWith(mockUserId, mockProjectId);
     });
 
-    it('should throw ForbiddenException on ownership mismatch during delete', async () => {
-      (prisma.project.findUnique as jest.Mock).mockResolvedValueOnce(mockProject);
+    it('should throw NotFoundException if project does not exist', async () => {
+      mockRepository.findUnique.mockResolvedValueOnce(null);
 
-      await expect(service.deleteProject(mockOtherUserId, mockProjectId)).rejects.toThrow(
-        ForbiddenException,
+      await expect(service.deleteProject(mockUserId, mockProjectId)).rejects.toThrow(
+        NotFoundException,
       );
     });
   });

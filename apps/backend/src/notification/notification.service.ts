@@ -1,117 +1,68 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Inject, NotFoundException, ForbiddenException } from '@nestjs/common';
 import { NotificationType } from '@prisma/client';
-import { PrismaService } from '@/database/prisma.service';
+import { INotificationRepository } from '@/database/repository.interface';
 import { CreateNotificationDto, NotificationResponseDto } from './dto';
 
 @Injectable()
 export class NotificationService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    @Inject('NOTIFICATION_REPOSITORY') private repository: INotificationRepository,
+  ) {}
 
   async createNotification(
     userId: string,
     dto: CreateNotificationDto,
   ): Promise<NotificationResponseDto> {
-    const notification = await this.prisma.notification.create({
-      data: {
-        userId,
-        type: dto.type as NotificationType,
-        title: dto.title,
-        message: dto.message,
-        taskId: dto.taskId,
-        projectId: dto.projectId,
-        data: dto.data,
-        status: 'UNREAD',
-      },
+    const notification = await this.repository.create(userId, {
+      type: dto.type,
+      title: dto.title,
+      message: dto.message,
+      data: dto.data,
+      taskId: dto.taskId,
+      projectId: dto.projectId,
     });
 
     return this.mapToResponse(notification);
   }
 
   async getUserNotifications(userId: string): Promise<NotificationResponseDto[]> {
-    const notifications = await this.prisma.notification.findMany({
-      where: { userId },
-      orderBy: { createdAt: 'desc' },
-    });
-
+    const notifications = await this.repository.findMany(userId);
     return notifications.map(n => this.mapToResponse(n));
   }
 
   async getUnreadNotifications(userId: string): Promise<NotificationResponseDto[]> {
-    const notifications = await this.prisma.notification.findMany({
-      where: {
-        userId,
-        status: 'UNREAD',
-      },
-      orderBy: { createdAt: 'desc' },
-    });
-
+    const notifications = await this.repository.findUnread(userId);
     return notifications.map(n => this.mapToResponse(n));
   }
 
   async markAsRead(notificationId: string, userId: string): Promise<NotificationResponseDto> {
-    const notification = await this.prisma.notification.findUnique({
-      where: { id: notificationId },
-    });
+    const updated = await this.repository.updateRead(userId, notificationId);
 
-    if (!notification) {
-      throw new Error('Notification not found');
+    if (!updated) {
+      throw new NotFoundException('Notification not found');
     }
-
-    if (notification.userId !== userId) {
-      throw new Error('Forbidden');
-    }
-
-    const updated = await this.prisma.notification.update({
-      where: { id: notificationId },
-      data: {
-        status: 'READ',
-        readAt: new Date(),
-      },
-    });
 
     return this.mapToResponse(updated);
   }
 
   async markAllAsRead(userId: string): Promise<number> {
-    const result = await this.prisma.notification.updateMany({
-      where: {
-        userId,
-        status: 'UNREAD',
-      },
-      data: {
-        status: 'READ',
-        readAt: new Date(),
-      },
-    });
-
+    const result = await this.repository.updateAllRead(userId);
     return result.count;
   }
 
   async deleteNotification(notificationId: string, userId: string): Promise<void> {
-    const notification = await this.prisma.notification.findUnique({
-      where: { id: notificationId },
-    });
+    const notifications = await this.repository.findMany(userId);
+    const notification = notifications.find((n) => n.id === notificationId);
 
     if (!notification) {
-      throw new Error('Notification not found');
+      throw new NotFoundException('Notification not found');
     }
 
-    if (notification.userId !== userId) {
-      throw new Error('Forbidden');
-    }
-
-    await this.prisma.notification.delete({
-      where: { id: notificationId },
-    });
+    await this.repository.delete(userId, notificationId);
   }
 
   async getUnreadCount(userId: string): Promise<number> {
-    return this.prisma.notification.count({
-      where: {
-        userId,
-        status: 'UNREAD',
-      },
-    });
+    return this.repository.getUnreadCount(userId);
   }
 
   private mapToResponse(notification: any): NotificationResponseDto {

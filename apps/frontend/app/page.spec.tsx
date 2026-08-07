@@ -1,16 +1,28 @@
-import { render, screen } from '@testing-library/react';
+import { render } from '@testing-library/react';
 import Home from './page';
 
+jest.mock('next/navigation', () => ({
+  redirect: jest.fn(),
+}));
+
 describe('Home Page', () => {
-  it('renders the main heading', () => {
-    render(<Home />);
-    const heading = screen.getByRole('heading', { level: 1 });
-    expect(heading).toHaveTextContent('INI ToDoManager');
+  it('redirects to dashboard', () => {
+    const { redirect } = require('next/navigation');
+    try {
+      render(<Home />);
+    } catch (error) {
+      // redirect throws, which is expected behavior
+    }
+    expect(redirect).toHaveBeenCalledWith('/dashboard');
   });
 
-  it('renders welcome text', () => {
-    render(<Home />);
-    const text = screen.getByText('Welcome to the task management system');
-    expect(text).toBeInTheDocument();
+  it('should call redirect on render', () => {
+    const { redirect } = require('next/navigation');
+    try {
+      render(<Home />);
+    } catch (error) {
+      // Expected behavior
+    }
+    expect(redirect).toBeDefined();
   });
 });

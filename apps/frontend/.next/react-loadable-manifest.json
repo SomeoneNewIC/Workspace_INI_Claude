@@ -1,14 +1,8 @@
 {
-  "..\\..\\node_modules\\.pnpm\\next@15.5.22_@babel+core@7.29.7_react-dom@19.2.8_react@19.2.8__react@19.2.8\\node_modules\\next\\dist\\client\\index.js -> ../pages/_app": {
-    "id": 5535,
+  "..\\..\\node_modules\\.pnpm\\next@15.5.22_@babel+core@7.29.7_react-dom@19.2.8_react@19.2.8__react@19.2.8\\node_modules\\next\\dist\\client\\dev\\hot-reloader\\app\\use-websocket.js -> @vercel/turbopack-ecmascript-runtime/browser/dev/hmr-client/hmr-client.ts": {
+    "id": "..\\..\\node_modules\\.pnpm\\next@15.5.22_@babel+core@7.29.7_react-dom@19.2.8_react@19.2.8__react@19.2.8\\node_modules\\next\\dist\\client\\dev\\hot-reloader\\app\\use-websocket.js -> @vercel/turbopack-ecmascript-runtime/browser/dev/hmr-client/hmr-client.ts",
     "files": [
-      "static/chunks/535.e2e77802821efc7a.js"
-    ]
-  },
-  "..\\..\\node_modules\\.pnpm\\next@15.5.22_@babel+core@7.29.7_react-dom@19.2.8_react@19.2.8__react@19.2.8\\node_modules\\next\\dist\\client\\index.js -> ../pages/_error": {
-    "id": 2810,
-    "files": [
-      "static/chunks/810.fd84fe030afa5384.js"
+      "static/chunks/_app-pages-browser_node_modules_pnpm_next_15_5_22__babel_core_7_29_7_react-dom_19_2_8_react_1-5af3c1.js"
     ]
   }
 }

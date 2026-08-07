@@ -1,11 +1,12 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { ForbiddenException, NotFoundException } from '@nestjs/common';
+import { NotFoundException } from '@nestjs/common';
 import { TaskService } from './task.service';
+import { ITaskRepository } from '@/database/repository.interface';
 import { PrismaService } from '@/database/prisma.service';
 
 describe('TaskService', () => {
   let service: TaskService;
-  let prisma: PrismaService;
+  let mockRepository: jest.Mocked<ITaskRepository>;
 
   const mockUserId = '550e8400-e29b-41d4-a716-446655440000';
   const mockTaskId = '550e8400-e29b-41d4-a716-446655440001';
@@ -29,30 +30,36 @@ describe('TaskService', () => {
   };
 
   beforeEach(async () => {
+    mockRepository = {
+      create: jest.fn(),
+      findMany: jest.fn(),
+      findUnique: jest.fn(),
+      findFirst: jest.fn(),
+      update: jest.fn(),
+      delete: jest.fn(),
+      search: jest.fn(),
+    };
+
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         TaskService,
         {
+          provide: 'TASK_REPOSITORY',
+          useValue: mockRepository,
+        },
+        {
           provide: PrismaService,
-          useValue: {
-            task: {
-              create: jest.fn(),
-              findUnique: jest.fn(),
-              findMany: jest.fn(),
-              update: jest.fn(),
-            },
-          },
+          useValue: {},
         },
       ],
     }).compile();
 
     service = module.get<TaskService>(TaskService);
-    prisma = module.get<PrismaService>(PrismaService);
   });
 
   describe('createTask', () => {
     it('should create task successfully', async () => {
-      (prisma.task.create as jest.Mock).mockResolvedValueOnce(mockTask);
+      mockRepository.create.mockResolvedValueOnce(mockTask);
 
       const result = await service.createTask(mockUserId, {
         title: 'Test Task',
@@ -61,12 +68,12 @@ describe('TaskService', () => {
 
       expect(result.id).toEqual(mockTaskId);
       expect(result.title).toEqual('Test Task');
-      expect(prisma.task.create).toHaveBeenCalled();
+      expect(mockRepository.create).toHaveBeenCalled();
     });
 
     it('should create task with priority', async () => {
       const taskWithPriority = { ...mockTask, priority: 'HIGH' };
-      (prisma.task.create as jest.Mock).mockResolvedValueOnce(taskWithPriority);
+      mockRepository.create.mockResolvedValueOnce(taskWithPriority);
 
       const result = await service.createTask(mockUserId, {
         title: 'High Priority Task',
@@ -77,7 +84,7 @@ describe('TaskService', () => {
     });
 
     it('should create task with default MEDIUM priority', async () => {
-      (prisma.task.create as jest.Mock).mockResolvedValueOnce(mockTask);
+      mockRepository.create.mockResolvedValueOnce(mockTask);
 
       const result = await service.createTask(mockUserId, {
         title: 'Test Task',
@@ -89,7 +96,7 @@ describe('TaskService', () => {
 
   describe('getTask', () => {
     it('should get task successfully', async () => {
-      (prisma.task.findUnique as jest.Mock).mockResolvedValueOnce(mockTask);
+      mockRepository.findUnique.mockResolvedValueOnce(mockTask);
 
       const result = await service.getTask(mockUserId, mockTaskId);
 
@@ -98,34 +105,27 @@ describe('TaskService', () => {
     });
 
     it('should throw NotFoundException when task does not exist', async () => {
-      (prisma.task.findUnique as jest.Mock).mockResolvedValueOnce(null);
+      mockRepository.findUnique.mockResolvedValueOnce(null);
 
-      await expect(service.getTask(mockUserId, mockTaskId)).rejects.toThrow(NotFoundException);
-    });
-
-    it('should throw ForbiddenException on ownership mismatch', async () => {
-      (prisma.task.findUnique as jest.Mock).mockResolvedValueOnce(mockTask);
-
-      await expect(service.getTask(mockOtherUserId, mockTaskId)).rejects.toThrow(ForbiddenException);
+      await expect(service.getTask(mockUserId, mockTaskId)).rejects.toThrow(
+        NotFoundException,
+      );
     });
   });
 
   describe('getUserTasks', () => {
     it('should list user tasks', async () => {
-      (prisma.task.findMany as jest.Mock).mockResolvedValueOnce([mockTask]);
+      mockRepository.findMany.mockResolvedValueOnce([mockTask]);
 
       const result = await service.getUserTasks(mockUserId);
 
       expect(result).toHaveLength(1);
       expect(result[0].id).toEqual(mockTaskId);
-      expect(prisma.task.findMany).toHaveBeenCalledWith({
-        where: { userId: mockUserId, deletedAt: null },
-        orderBy: { createdAt: 'desc' },
-      });
+      expect(mockRepository.findMany).toHaveBeenCalledWith(mockUserId);
     });
 
     it('should return empty list when user has no tasks', async () => {
-      (prisma.task.findMany as jest.Mock).mockResolvedValueOnce([]);
+      mockRepository.findMany.mockResolvedValueOnce([]);
 
       const result = await service.getUserTasks(mockUserId);
 
@@ -136,8 +136,8 @@ describe('TaskService', () => {
   describe('updateTask', () => {
     it('should update task successfully', async () => {
       const updated = { ...mockTask, title: 'Updated Task' };
-      (prisma.task.findUnique as jest.Mock).mockResolvedValueOnce(mockTask);
-      (prisma.task.update as jest.Mock).mockResolvedValueOnce(updated);
+      mockRepository.findUnique.mockResolvedValueOnce(mockTask);
+      mockRepository.update.mockResolvedValueOnce(updated);
 
       const result = await service.updateTask(mockUserId, mockTaskId, {
         title: 'Updated Task',
@@ -146,16 +146,8 @@ describe('TaskService', () => {
       expect(result.title).toEqual('Updated Task');
     });
 
-    it('should throw ForbiddenException on ownership mismatch during update', async () => {
-      (prisma.task.findUnique as jest.Mock).mockResolvedValueOnce(mockTask);
-
-      await expect(
-        service.updateTask(mockOtherUserId, mockTaskId, { title: 'Updated' }),
-      ).rejects.toThrow(ForbiddenException);
-    });
-
     it('should throw NotFoundException if task does not exist', async () => {
-      (prisma.task.findUnique as jest.Mock).mockResolvedValueOnce(null);
+      mockRepository.findUnique.mockResolvedValueOnce(null);
 
       await expect(
         service.updateTask(mockUserId, mockTaskId, { title: 'Updated' }),
@@ -166,8 +158,8 @@ describe('TaskService', () => {
   describe('completeTask', () => {
     it('should complete task successfully', async () => {
       const completed = { ...mockTask, status: 'COMPLETED', completedAt: new Date() };
-      (prisma.task.findUnique as jest.Mock).mockResolvedValueOnce(mockTask);
-      (prisma.task.update as jest.Mock).mockResolvedValueOnce(completed);
+      mockRepository.findUnique.mockResolvedValueOnce(mockTask);
+      mockRepository.update.mockResolvedValueOnce(completed);
 
       const result = await service.completeTask(mockUserId, mockTaskId);
 
@@ -175,16 +167,8 @@ describe('TaskService', () => {
       expect(result.completedAt).toBeDefined();
     });
 
-    it('should throw ForbiddenException on ownership mismatch during complete', async () => {
-      (prisma.task.findUnique as jest.Mock).mockResolvedValueOnce(mockTask);
-
-      await expect(service.completeTask(mockOtherUserId, mockTaskId)).rejects.toThrow(
-        ForbiddenException,
-      );
-    });
-
     it('should throw NotFoundException if task does not exist', async () => {
-      (prisma.task.findUnique as jest.Mock).mockResolvedValueOnce(null);
+      mockRepository.findUnique.mockResolvedValueOnce(null);
 
       await expect(service.completeTask(mockUserId, mockTaskId)).rejects.toThrow(
         NotFoundException,
@@ -194,32 +178,19 @@ describe('TaskService', () => {
 
   describe('deleteTask', () => {
     it('should delete task (soft delete)', async () => {
-      (prisma.task.findUnique as jest.Mock).mockResolvedValueOnce(mockTask);
-      (prisma.task.update as jest.Mock).mockResolvedValueOnce({
+      mockRepository.findUnique.mockResolvedValueOnce(mockTask);
+      mockRepository.delete.mockResolvedValueOnce({
         ...mockTask,
         deletedAt: new Date(),
       });
 
       await service.deleteTask(mockUserId, mockTaskId);
 
-      expect(prisma.task.update).toHaveBeenCalledWith({
-        where: { id: mockTaskId },
-        data: {
-          deletedAt: expect.any(Date),
-        },
-      });
-    });
-
-    it('should throw ForbiddenException on ownership mismatch during delete', async () => {
-      (prisma.task.findUnique as jest.Mock).mockResolvedValueOnce(mockTask);
-
-      await expect(service.deleteTask(mockOtherUserId, mockTaskId)).rejects.toThrow(
-        ForbiddenException,
-      );
+      expect(mockRepository.delete).toHaveBeenCalledWith(mockUserId, mockTaskId);
     });
 
     it('should throw NotFoundException if task does not exist', async () => {
-      (prisma.task.findUnique as jest.Mock).mockResolvedValueOnce(null);
+      mockRepository.findUnique.mockResolvedValueOnce(null);
 
       await expect(service.deleteTask(mockUserId, mockTaskId)).rejects.toThrow(
         NotFoundException,

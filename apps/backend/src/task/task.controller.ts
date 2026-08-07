@@ -14,6 +14,7 @@ import {
 } from '@nestjs/common';
 import { TaskService } from './task.service';
 import { TaskSearchService } from './task-search.service';
+import { JwtGuard } from '@/auth/jwt.guard';
 import { CreateTaskDto, UpdateTaskDto, TaskResponseDto, SearchQueryDto, SearchResultDto } from './dto';
 
 interface AuthenticatedRequest {
@@ -21,7 +22,7 @@ interface AuthenticatedRequest {
 }
 
 @Controller('tasks')
-@UseGuards()
+@UseGuards(JwtGuard)
 export class TaskController {
   constructor(private taskService: TaskService, private searchService: TaskSearchService) {}
 

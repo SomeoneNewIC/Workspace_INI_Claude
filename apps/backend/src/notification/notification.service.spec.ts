@@ -1,14 +1,14 @@
 import { Test, TestingModule } from '@nestjs/testing';
+import { NotFoundException } from '@nestjs/common';
 import { NotificationService } from './notification.service';
-import { PrismaService } from '@/database/prisma.service';
+import { INotificationRepository } from '@/database/repository.interface';
 
 describe('NotificationService', () => {
   let service: NotificationService;
-  let prisma: PrismaService;
+  let mockRepository: jest.Mocked<INotificationRepository>;
 
   const mockUserId = '550e8400-e29b-41d4-a716-446655440000';
   const mockTaskId = '550e8400-e29b-41d4-a716-446655440001';
-  const mockProjectId = '550e8400-e29b-41d4-a716-446655440002';
   const mockNotificationId = '550e8400-e29b-41d4-a716-446655440003';
 
   const mockNotification = {
@@ -18,42 +18,41 @@ describe('NotificationService', () => {
     status: 'UNREAD',
     title: 'Task Overdue',
     message: 'Your task is overdue',
+    data: null,
     taskId: mockTaskId,
     projectId: null,
-    data: null,
     readAt: null,
     createdAt: new Date('2026-08-04'),
     updatedAt: new Date('2026-08-04'),
   };
 
   beforeEach(async () => {
+    mockRepository = {
+      create: jest.fn(),
+      findMany: jest.fn(),
+      findUnread: jest.fn(),
+      updateRead: jest.fn(),
+      updateAllRead: jest.fn(),
+      getUnreadCount: jest.fn(),
+      delete: jest.fn(),
+    };
+
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         NotificationService,
         {
-          provide: PrismaService,
-          useValue: {
-            notification: {
-              create: jest.fn(),
-              findMany: jest.fn(),
-              findUnique: jest.fn(),
-              update: jest.fn(),
-              updateMany: jest.fn(),
-              delete: jest.fn(),
-              count: jest.fn(),
-            },
-          },
+          provide: 'NOTIFICATION_REPOSITORY',
+          useValue: mockRepository,
         },
       ],
     }).compile();
 
     service = module.get<NotificationService>(NotificationService);
-    prisma = module.get<PrismaService>(PrismaService);
   });
 
   describe('createNotification', () => {
     it('should create notification successfully', async () => {
-      (prisma.notification.create as jest.Mock).mockResolvedValueOnce(mockNotification);
+      mockRepository.create.mockResolvedValueOnce(mockNotification);
 
       const result = await service.createNotification(mockUserId, {
         type: 'TASK_OVERDUE',
@@ -65,40 +64,37 @@ describe('NotificationService', () => {
       expect(result.id).toEqual(mockNotificationId);
       expect(result.status).toEqual('UNREAD');
       expect(result.type).toEqual('TASK_OVERDUE');
-      expect(prisma.notification.create).toHaveBeenCalled();
+      expect(mockRepository.create).toHaveBeenCalled();
     });
 
-    it('should create notification with data', async () => {
-      const notificationWithData = { ...mockNotification, data: { key: 'value' } };
-      (prisma.notification.create as jest.Mock).mockResolvedValueOnce(notificationWithData);
+    it('should create notification with project reference', async () => {
+      const notificationWithProject = { ...mockNotification, projectId: 'proj-123' };
+      mockRepository.create.mockResolvedValueOnce(notificationWithProject);
 
       const result = await service.createNotification(mockUserId, {
-        type: 'TASK_DUE_SOON',
-        title: 'Task Due Soon',
-        message: 'Your task is due soon',
-        data: { key: 'value' },
+        type: 'PROJECT_ARCHIVED',
+        title: 'Project Archived',
+        message: 'Your project was archived',
+        projectId: 'proj-123',
       });
 
-      expect(result.data).toEqual({ key: 'value' });
+      expect(result.projectId).toEqual('proj-123');
     });
   });
 
   describe('getUserNotifications', () => {
     it('should get user notifications', async () => {
-      (prisma.notification.findMany as jest.Mock).mockResolvedValueOnce([mockNotification]);
+      mockRepository.findMany.mockResolvedValueOnce([mockNotification]);
 
       const result = await service.getUserNotifications(mockUserId);
 
       expect(result).toHaveLength(1);
       expect(result[0].id).toEqual(mockNotificationId);
-      expect(prisma.notification.findMany).toHaveBeenCalledWith({
-        where: { userId: mockUserId },
-        orderBy: { createdAt: 'desc' },
-      });
+      expect(mockRepository.findMany).toHaveBeenCalledWith(mockUserId);
     });
 
     it('should return empty list when no notifications', async () => {
-      (prisma.notification.findMany as jest.Mock).mockResolvedValueOnce([]);
+      mockRepository.findMany.mockResolvedValueOnce([]);
 
       const result = await service.getUserNotifications(mockUserId);
 
@@ -108,23 +104,17 @@ describe('NotificationService', () => {
 
   describe('getUnreadNotifications', () => {
     it('should get unread notifications', async () => {
-      (prisma.notification.findMany as jest.Mock).mockResolvedValueOnce([mockNotification]);
+      mockRepository.findUnread.mockResolvedValueOnce([mockNotification]);
 
       const result = await service.getUnreadNotifications(mockUserId);
 
       expect(result).toHaveLength(1);
       expect(result[0].status).toEqual('UNREAD');
-      expect(prisma.notification.findMany).toHaveBeenCalledWith({
-        where: {
-          userId: mockUserId,
-          status: 'UNREAD',
-        },
-        orderBy: { createdAt: 'desc' },
-      });
+      expect(mockRepository.findUnread).toHaveBeenCalledWith(mockUserId);
     });
 
     it('should return empty list when no unread notifications', async () => {
-      (prisma.notification.findMany as jest.Mock).mockResolvedValueOnce([]);
+      mockRepository.findUnread.mockResolvedValueOnce([]);
 
       const result = await service.getUnreadNotifications(mockUserId);
 
@@ -135,8 +125,7 @@ describe('NotificationService', () => {
   describe('markAsRead', () => {
     it('should mark notification as read', async () => {
       const readNotification = { ...mockNotification, status: 'READ', readAt: new Date() };
-      (prisma.notification.findUnique as jest.Mock).mockResolvedValueOnce(mockNotification);
-      (prisma.notification.update as jest.Mock).mockResolvedValueOnce(readNotification);
+      mockRepository.updateRead.mockResolvedValueOnce(readNotification);
 
       const result = await service.markAsRead(mockNotificationId, mockUserId);
 
@@ -144,43 +133,27 @@ describe('NotificationService', () => {
       expect(result.readAt).toBeDefined();
     });
 
-    it('should throw error if notification not found', async () => {
-      (prisma.notification.findUnique as jest.Mock).mockResolvedValueOnce(null);
+    it('should throw NotFoundException if notification not found', async () => {
+      mockRepository.updateRead.mockResolvedValueOnce(null);
 
       await expect(service.markAsRead(mockNotificationId, mockUserId)).rejects.toThrow(
-        'Notification not found',
+        NotFoundException,
       );
-    });
-
-    it('should throw error on ownership mismatch', async () => {
-      (prisma.notification.findUnique as jest.Mock).mockResolvedValueOnce(mockNotification);
-
-      const otherUserId = '550e8400-e29b-41d4-a716-446655440999';
-      await expect(service.markAsRead(mockNotificationId, otherUserId)).rejects.toThrow('Forbidden');
     });
   });
 
   describe('markAllAsRead', () => {
     it('should mark all unread notifications as read', async () => {
-      (prisma.notification.updateMany as jest.Mock).mockResolvedValueOnce({ count: 5 });
+      mockRepository.updateAllRead.mockResolvedValueOnce({ count: 5 });
 
       const result = await service.markAllAsRead(mockUserId);
 
       expect(result).toEqual(5);
-      expect(prisma.notification.updateMany).toHaveBeenCalledWith({
-        where: {
-          userId: mockUserId,
-          status: 'UNREAD',
-        },
-        data: {
-          status: 'READ',
-          readAt: expect.any(Date),
-        },
-      });
+      expect(mockRepository.updateAllRead).toHaveBeenCalledWith(mockUserId);
     });
 
     it('should return 0 when no unread notifications', async () => {
-      (prisma.notification.updateMany as jest.Mock).mockResolvedValueOnce({ count: 0 });
+      mockRepository.updateAllRead.mockResolvedValueOnce({ count: 0 });
 
       const result = await service.markAllAsRead(mockUserId);
 
@@ -190,51 +163,35 @@ describe('NotificationService', () => {
 
   describe('deleteNotification', () => {
     it('should delete notification', async () => {
-      (prisma.notification.findUnique as jest.Mock).mockResolvedValueOnce(mockNotification);
-      (prisma.notification.delete as jest.Mock).mockResolvedValueOnce(mockNotification);
+      mockRepository.findMany.mockResolvedValueOnce([mockNotification]);
+      mockRepository.delete.mockResolvedValueOnce(mockNotification);
 
       await service.deleteNotification(mockNotificationId, mockUserId);
 
-      expect(prisma.notification.delete).toHaveBeenCalledWith({
-        where: { id: mockNotificationId },
-      });
+      expect(mockRepository.delete).toHaveBeenCalledWith(mockUserId, mockNotificationId);
     });
 
-    it('should throw error if notification not found', async () => {
-      (prisma.notification.findUnique as jest.Mock).mockResolvedValueOnce(null);
+    it('should throw NotFoundException if notification not found', async () => {
+      mockRepository.findMany.mockResolvedValueOnce([]);
 
       await expect(service.deleteNotification(mockNotificationId, mockUserId)).rejects.toThrow(
-        'Notification not found',
-      );
-    });
-
-    it('should throw error on ownership mismatch', async () => {
-      (prisma.notification.findUnique as jest.Mock).mockResolvedValueOnce(mockNotification);
-
-      const otherUserId = '550e8400-e29b-41d4-a716-446655440999';
-      await expect(service.deleteNotification(mockNotificationId, otherUserId)).rejects.toThrow(
-        'Forbidden',
+        NotFoundException,
       );
     });
   });
 
   describe('getUnreadCount', () => {
     it('should get unread notification count', async () => {
-      (prisma.notification.count as jest.Mock).mockResolvedValueOnce(3);
+      mockRepository.getUnreadCount.mockResolvedValueOnce(3);
 
       const result = await service.getUnreadCount(mockUserId);
 
       expect(result).toEqual(3);
-      expect(prisma.notification.count).toHaveBeenCalledWith({
-        where: {
-          userId: mockUserId,
-          status: 'UNREAD',
-        },
-      });
+      expect(mockRepository.getUnreadCount).toHaveBeenCalledWith(mockUserId);
     });
 
     it('should return 0 when no unread notifications', async () => {
-      (prisma.notification.count as jest.Mock).mockResolvedValueOnce(0);
+      mockRepository.getUnreadCount.mockResolvedValueOnce(0);
 
       const result = await service.getUnreadCount(mockUserId);
 
