@@ -57,6 +57,7 @@ export function useCreateTask() {
       title: string;
       description?: string;
       priority?: string;
+      status?: string;
       dueDate?: string;
       tags?: string[];
       projectId?: string;
@@ -77,6 +78,7 @@ export function useUpdateTask(id: string) {
       title?: string;
       description?: string;
       priority?: string;
+      status?: string;
       dueDate?: string;
       tags?: string[];
       projectId?: string;
