@@ -53,8 +53,28 @@ export class TaskService {
       }
     }
 
+    if (dto.status) {
+      const isValidTransition = this.isValidStatusTransition(task.status, dto.status);
+      if (!isValidTransition) {
+        throw new BadRequestException(`Cannot transition from ${task.status} to ${dto.status}`);
+      }
+      if (dto.status === 'COMPLETED' && !dto.completedAt) {
+        dto.completedAt = new Date();
+      }
+    }
+
     const updated = await this.repository.update(userId, taskId, dto);
     return this.mapToResponse(updated);
+  }
+
+  private isValidStatusTransition(currentStatus: string, newStatus: string): boolean {
+    const validTransitions: Record<string, string[]> = {
+      PENDING: ['IN_PROGRESS', 'COMPLETED'],
+      IN_PROGRESS: ['COMPLETED', 'PENDING'],
+      COMPLETED: ['IN_PROGRESS'],
+    };
+
+    return validTransitions[currentStatus]?.includes(newStatus) ?? false;
   }
 
   async completeTask(userId: string, taskId: string): Promise<TaskResponseDto> {

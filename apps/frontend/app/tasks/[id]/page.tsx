@@ -20,6 +20,7 @@ export default function TaskDetailPage() {
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [priority, setPriority] = useState('');
+  const [status, setStatus] = useState('');
   const [dueDate, setDueDate] = useState('');
 
   if (isLoading) {
@@ -36,6 +37,7 @@ export default function TaskDetailPage() {
       title: title || task.title,
       description: description || task.description,
       priority: priority || task.priority,
+      status: status || task.status,
       dueDate: dueDate || (task.dueDate ? new Date(task.dueDate).toISOString().split('T')[0] : ''),
     });
     setIsEditing(false);
@@ -69,7 +71,7 @@ export default function TaskDetailPage() {
           >
             {isEditing ? 'Cancel' : 'Edit'}
           </button>
-          {task.status === 'PENDING' && (
+          {(task.status === 'PENDING' || task.status === 'IN_PROGRESS') && (
             <button
               onClick={handleComplete}
               className="px-4 py-2 bg-green-500 text-white rounded hover:bg-green-600"
@@ -106,7 +108,19 @@ export default function TaskDetailPage() {
               className="w-full px-4 py-2 border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-blue-500"
             />
           </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+            <div>
+              <label className="block text-sm font-medium mb-2">Status</label>
+              <select
+                value={status || task.status}
+                onChange={(e) => setStatus(e.target.value)}
+                className="w-full px-4 py-2 border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-blue-500"
+              >
+                <option value="PENDING">Pending</option>
+                <option value="IN_PROGRESS">In Progress</option>
+                <option value="COMPLETED">Completed</option>
+              </select>
+            </div>
             <div>
               <label className="block text-sm font-medium mb-2">Priority</label>
               <select
@@ -141,9 +155,11 @@ export default function TaskDetailPage() {
           <div className="bg-white rounded-lg shadow p-6">
             <h2 className="text-sm font-semibold text-gray-600 mb-2">Status</h2>
             <span className={`inline-block px-3 py-1 text-sm rounded ${
-              task.status === 'COMPLETED' ? 'bg-green-100 text-green-800' : 'bg-blue-100 text-blue-800'
+              task.status === 'COMPLETED' ? 'bg-green-100 text-green-800' :
+              task.status === 'IN_PROGRESS' ? 'bg-purple-100 text-purple-800' :
+              'bg-blue-100 text-blue-800'
             }`}>
-              {task.status}
+              {task.status === 'IN_PROGRESS' ? 'In Progress' : task.status}
             </span>
           </div>
 

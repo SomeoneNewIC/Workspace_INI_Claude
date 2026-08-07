@@ -16,6 +16,10 @@ export class CreateTaskDto {
   priority?: string;
 
   @IsOptional()
+  @IsIn(['PENDING', 'IN_PROGRESS', 'COMPLETED'])
+  status?: string;
+
+  @IsOptional()
   @IsDateString()
   dueDate?: string;
 

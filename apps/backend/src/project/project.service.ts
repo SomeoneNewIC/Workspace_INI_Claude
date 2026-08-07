@@ -94,13 +94,15 @@ export class ProjectService {
     const projectTasks = tasks.filter(t => t.projectId === projectId);
 
     const completedTasks = projectTasks.filter(t => t.status === 'COMPLETED').length;
+    const inProgressTasks = projectTasks.filter(t => t.status === 'IN_PROGRESS').length;
+    const pendingTasks = projectTasks.filter(t => t.status === 'PENDING').length;
     const totalTasks = projectTasks.length;
     const completionPercentage = totalTasks > 0 ? Math.round((completedTasks / totalTasks) * 100) : 0;
 
     return {
       totalTasks,
       completedTasks,
-      pendingTasks: totalTasks - completedTasks,
+      pendingTasks: pendingTasks + inProgressTasks,
       completionPercentage,
     };
   }

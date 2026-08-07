@@ -10,7 +10,7 @@ export default function TasksPage() {
   const { data: tasks, isLoading, error } = useTasks();
   const completeTask = useCompleteTask('');
   const deleteTask = useDeleteTask();
-  const [filter, setFilter] = useState<'all' | 'pending' | 'completed'>('all');
+  const [filter, setFilter] = useState<'all' | 'pending' | 'in_progress' | 'completed'>('all');
 
   if (isLoading) {
     return <Loading />;
@@ -18,6 +18,7 @@ export default function TasksPage() {
 
   const filteredTasks = tasks?.filter((t) => {
     if (filter === 'pending') return t.status === 'PENDING';
+    if (filter === 'in_progress') return t.status === 'IN_PROGRESS';
     if (filter === 'completed') return t.status === 'COMPLETED';
     return true;
   });
@@ -34,7 +35,7 @@ export default function TasksPage() {
       {error && <ErrorMessage message={error instanceof Error ? error.message : 'Failed to load tasks'} />}
 
       <div className="flex gap-2 mb-6">
-        {(['all', 'pending', 'completed'] as const).map((f) => (
+        {(['all', 'pending', 'in_progress', 'completed'] as const).map((f) => (
           <button
             key={f}
             onClick={() => setFilter(f)}
@@ -42,7 +43,7 @@ export default function TasksPage() {
               filter === f ? 'bg-blue-500 text-white' : 'bg-gray-200 text-gray-800'
             }`}
           >
-            {f.charAt(0).toUpperCase() + f.slice(1)}
+            {f === 'in_progress' ? 'In Progress' : f.charAt(0).toUpperCase() + f.slice(1)}
           </button>
         ))}
       </div>
@@ -71,9 +72,11 @@ export default function TasksPage() {
                   {task.priority}
                 </span>
                 <span className={`px-2 py-1 text-xs rounded ${
-                  task.status === 'COMPLETED' ? 'bg-green-100 text-green-800' : 'bg-blue-100 text-blue-800'
+                  task.status === 'COMPLETED' ? 'bg-green-100 text-green-800' :
+                  task.status === 'IN_PROGRESS' ? 'bg-purple-100 text-purple-800' :
+                  'bg-blue-100 text-blue-800'
                 }`}>
-                  {task.status}
+                  {task.status === 'IN_PROGRESS' ? 'In Progress' : task.status}
                 </span>
               </div>
             </div>
@@ -84,7 +87,7 @@ export default function TasksPage() {
               >
                 View
               </Link>
-              {task.status === 'PENDING' && (
+              {(task.status === 'PENDING' || task.status === 'IN_PROGRESS') && (
                 <button
                   onClick={() => completeTask.mutate()}
                   className="px-3 py-1 text-sm bg-green-500 text-white rounded hover:bg-green-600"

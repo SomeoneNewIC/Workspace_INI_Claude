@@ -17,8 +17,15 @@ export class UpdateTaskDto {
   priority?: string;
 
   @IsOptional()
+  @IsIn(['PENDING', 'IN_PROGRESS', 'COMPLETED'])
+  status?: string;
+
+  @IsOptional()
   @IsDateString()
   dueDate?: string;
+
+  @IsOptional()
+  completedAt?: Date;
 
   @IsOptional()
   @IsArray()

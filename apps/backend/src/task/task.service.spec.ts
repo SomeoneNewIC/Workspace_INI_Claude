@@ -264,4 +264,78 @@ describe('TaskService', () => {
       );
     });
   });
+
+  describe('updateTask - Status Transitions', () => {
+    it('should transition from PENDING to IN_PROGRESS', async () => {
+      const inProgress = { ...mockTask, status: 'IN_PROGRESS' };
+      mockRepository.findUnique.mockResolvedValueOnce(mockTask);
+      mockRepository.update.mockResolvedValueOnce(inProgress);
+
+      const result = await service.updateTask(mockUserId, mockTaskId, {
+        status: 'IN_PROGRESS',
+      });
+
+      expect(result.status).toEqual('IN_PROGRESS');
+    });
+
+    it('should transition from IN_PROGRESS to COMPLETED', async () => {
+      const inProgressTask = { ...mockTask, status: 'IN_PROGRESS' };
+      const completed = { ...inProgressTask, status: 'COMPLETED', completedAt: new Date() };
+      mockRepository.findUnique.mockResolvedValueOnce(inProgressTask);
+      mockRepository.update.mockResolvedValueOnce(completed);
+
+      const result = await service.updateTask(mockUserId, mockTaskId, {
+        status: 'COMPLETED',
+      });
+
+      expect(result.status).toEqual('COMPLETED');
+    });
+
+    it('should transition from IN_PROGRESS back to PENDING', async () => {
+      const inProgressTask = { ...mockTask, status: 'IN_PROGRESS' };
+      const pending = { ...inProgressTask, status: 'PENDING' };
+      mockRepository.findUnique.mockResolvedValueOnce(inProgressTask);
+      mockRepository.update.mockResolvedValueOnce(pending);
+
+      const result = await service.updateTask(mockUserId, mockTaskId, {
+        status: 'PENDING',
+      });
+
+      expect(result.status).toEqual('PENDING');
+    });
+
+    it('should transition from COMPLETED to IN_PROGRESS', async () => {
+      const completed = { ...mockTask, status: 'COMPLETED' };
+      const inProgress = { ...completed, status: 'IN_PROGRESS' };
+      mockRepository.findUnique.mockResolvedValueOnce(completed);
+      mockRepository.update.mockResolvedValueOnce(inProgress);
+
+      const result = await service.updateTask(mockUserId, mockTaskId, {
+        status: 'IN_PROGRESS',
+      });
+
+      expect(result.status).toEqual('IN_PROGRESS');
+    });
+
+    it('should reject invalid transition from PENDING to COMPLETED without IN_PROGRESS', async () => {
+      mockRepository.findUnique.mockResolvedValueOnce(mockTask);
+
+      await expect(
+        service.updateTask(mockUserId, mockTaskId, {
+          status: 'COMPLETED',
+        }),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('should reject invalid transition from COMPLETED back to PENDING', async () => {
+      const completed = { ...mockTask, status: 'COMPLETED' };
+      mockRepository.findUnique.mockResolvedValueOnce(completed);
+
+      await expect(
+        service.updateTask(mockUserId, mockTaskId, {
+          status: 'PENDING',
+        }),
+      ).rejects.toThrow(BadRequestException);
+    });
+  });
 });
