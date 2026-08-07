@@ -1,7 +1,10 @@
 {
-  "/projects/[id]/page": "app/projects/[id]/page.js",
+  "/projects/page": "app/projects/page.js",
   "/dashboard/page": "app/dashboard/page.js",
   "/tasks/page": "app/tasks/page.js",
-  "/tasks/[id]/page": "app/tasks/[id]/page.js",
-  "/projects/page": "app/projects/page.js"
+  "/profile/page": "app/profile/page.js",
+  "/projects/new/page": "app/projects/new/page.js",
+  "/projects/[id]/page": "app/projects/[id]/page.js",
+  "/tasks/new/page": "app/tasks/new/page.js",
+  "/tasks/[id]/page": "app/tasks/[id]/page.js"
 }
