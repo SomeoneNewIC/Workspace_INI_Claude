@@ -69,7 +69,7 @@ export class TaskService {
 
   private isValidStatusTransition(currentStatus: string, newStatus: string): boolean {
     const validTransitions: Record<string, string[]> = {
-      PENDING: ['IN_PROGRESS', 'COMPLETED'],
+      PENDING: ['IN_PROGRESS'],
       IN_PROGRESS: ['COMPLETED', 'PENDING'],
       COMPLETED: ['IN_PROGRESS'],
     };
