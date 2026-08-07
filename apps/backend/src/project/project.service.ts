@@ -1,13 +1,14 @@
 import { Injectable, ForbiddenException, NotFoundException, ConflictException, Inject } from '@nestjs/common';
 import { PrismaService } from '@/database/prisma.service';
-import { IProjectRepository } from '@/database/repository.interface';
-import { CreateProjectDto, UpdateProjectDto, ProjectResponseDto } from './dto';
+import { IProjectRepository, ITaskRepository } from '@/database/repository.interface';
+import { CreateProjectDto, UpdateProjectDto, ProjectResponseDto, ProjectStatsDto } from './dto';
 
 @Injectable()
 export class ProjectService {
   constructor(
     private prisma: PrismaService,
     @Inject('PROJECT_REPOSITORY') private repository: IProjectRepository,
+    @Inject('TASK_REPOSITORY') private taskRepository: ITaskRepository,
   ) {}
 
   async createProject(userId: string, dto: CreateProjectDto): Promise<ProjectResponseDto> {
@@ -65,7 +66,43 @@ export class ProjectService {
       throw new NotFoundException('Project not found');
     }
 
+    // Deletion strategy: When a project is deleted, tasks are not removed.
+    // Tasks retain their projectId but are orphaned.
+    // Future implementation may unassign tasks (set projectId = null) on deletion.
     await this.repository.delete(userId, projectId);
+  }
+
+  async getProjectTasks(userId: string, projectId: string): Promise<any[]> {
+    const project = await this.repository.findUnique(userId, projectId);
+
+    if (!project) {
+      throw new NotFoundException('Project not found');
+    }
+
+    const tasks = await this.taskRepository.findMany(userId);
+    return tasks.filter(t => t.projectId === projectId);
+  }
+
+  async getProjectStats(userId: string, projectId: string): Promise<ProjectStatsDto> {
+    const project = await this.repository.findUnique(userId, projectId);
+
+    if (!project) {
+      throw new NotFoundException('Project not found');
+    }
+
+    const tasks = await this.taskRepository.findMany(userId);
+    const projectTasks = tasks.filter(t => t.projectId === projectId);
+
+    const completedTasks = projectTasks.filter(t => t.status === 'COMPLETED').length;
+    const totalTasks = projectTasks.length;
+    const completionPercentage = totalTasks > 0 ? Math.round((completedTasks / totalTasks) * 100) : 0;
+
+    return {
+      totalTasks,
+      completedTasks,
+      pendingTasks: totalTasks - completedTasks,
+      completionPercentage,
+    };
   }
 
   private mapToResponse(project: any): ProjectResponseDto {

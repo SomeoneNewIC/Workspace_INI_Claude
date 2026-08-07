@@ -13,7 +13,7 @@ import {
 } from '@nestjs/common';
 import { ProjectService } from './project.service';
 import { JwtGuard } from '@/auth/jwt.guard';
-import { CreateProjectDto, UpdateProjectDto, ProjectResponseDto } from './dto';
+import { CreateProjectDto, UpdateProjectDto, ProjectResponseDto, ProjectStatsDto } from './dto';
 
 interface AuthenticatedRequest {
   user?: { id: string };
@@ -41,6 +41,18 @@ export class ProjectController {
   async get(@Req() req: AuthenticatedRequest, @Param('id') id: string): Promise<ProjectResponseDto> {
     const userId = req.user!.id;
     return this.projectService.getProject(userId, id);
+  }
+
+  @Get(':id/tasks')
+  async getTasks(@Req() req: AuthenticatedRequest, @Param('id') id: string): Promise<any[]> {
+    const userId = req.user!.id;
+    return this.projectService.getProjectTasks(userId, id);
+  }
+
+  @Get(':id/stats')
+  async getStats(@Req() req: AuthenticatedRequest, @Param('id') id: string): Promise<ProjectStatsDto> {
+    const userId = req.user!.id;
+    return this.projectService.getProjectStats(userId, id);
   }
 
   @Patch(':id')

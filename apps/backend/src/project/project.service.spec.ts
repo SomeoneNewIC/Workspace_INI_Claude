@@ -1,12 +1,13 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { ConflictException, NotFoundException } from '@nestjs/common';
 import { ProjectService } from './project.service';
-import { IProjectRepository } from '@/database/repository.interface';
+import { IProjectRepository, ITaskRepository } from '@/database/repository.interface';
 import { PrismaService } from '@/database/prisma.service';
 
 describe('ProjectService', () => {
   let service: ProjectService;
   let mockRepository: jest.Mocked<IProjectRepository>;
+  let mockTaskRepository: jest.Mocked<ITaskRepository>;
 
   const mockUserId = '550e8400-e29b-41d4-a716-446655440000';
   const mockProjectId = '550e8400-e29b-41d4-a716-446655440001';
@@ -33,12 +34,26 @@ describe('ProjectService', () => {
       delete: jest.fn(),
     };
 
+    mockTaskRepository = {
+      create: jest.fn(),
+      findMany: jest.fn(),
+      findUnique: jest.fn(),
+      findFirst: jest.fn(),
+      update: jest.fn(),
+      delete: jest.fn(),
+      search: jest.fn(),
+    };
+
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         ProjectService,
         {
           provide: 'PROJECT_REPOSITORY',
           useValue: mockRepository,
+        },
+        {
+          provide: 'TASK_REPOSITORY',
+          useValue: mockTaskRepository,
         },
         {
           provide: PrismaService,
@@ -169,6 +184,107 @@ describe('ProjectService', () => {
       mockRepository.findUnique.mockResolvedValueOnce(null);
 
       await expect(service.deleteProject(mockUserId, mockProjectId)).rejects.toThrow(
+        NotFoundException,
+      );
+    });
+  });
+
+  describe('getProjectTasks', () => {
+    it('should return tasks for a project', async () => {
+      const mockTasks = [
+        {
+          id: '550e8400-e29b-41d4-a716-446655440002',
+          userId: mockUserId,
+          title: 'Task 1',
+          projectId: mockProjectId,
+          status: 'PENDING',
+          priority: 'HIGH',
+          description: undefined,
+          dueDate: undefined,
+          completedAt: undefined,
+          tags: [],
+          version: 1,
+          createdAt: new Date(),
+          updatedAt: new Date(),
+          deletedAt: undefined,
+        },
+      ];
+
+      mockRepository.findUnique.mockResolvedValueOnce(mockProject);
+      mockTaskRepository.findMany.mockResolvedValueOnce(mockTasks);
+
+      const result = await service.getProjectTasks(mockUserId, mockProjectId);
+
+      expect(result).toHaveLength(1);
+      expect(result[0].projectId).toEqual(mockProjectId);
+    });
+
+    it('should throw NotFoundException if project does not exist', async () => {
+      mockRepository.findUnique.mockResolvedValueOnce(null);
+
+      await expect(service.getProjectTasks(mockUserId, mockProjectId)).rejects.toThrow(
+        NotFoundException,
+      );
+    });
+
+    it('should return empty array when project has no tasks', async () => {
+      mockRepository.findUnique.mockResolvedValueOnce(mockProject);
+      mockTaskRepository.findMany.mockResolvedValueOnce([]);
+
+      const result = await service.getProjectTasks(mockUserId, mockProjectId);
+
+      expect(result).toHaveLength(0);
+    });
+  });
+
+  describe('getProjectStats', () => {
+    it('should calculate project statistics correctly', async () => {
+      const mockTasks = [
+        {
+          id: '550e8400-e29b-41d4-a716-446655440002',
+          userId: mockUserId,
+          title: 'Task 1',
+          projectId: mockProjectId,
+          status: 'COMPLETED',
+          priority: 'HIGH',
+        },
+        {
+          id: '550e8400-e29b-41d4-a716-446655440003',
+          userId: mockUserId,
+          title: 'Task 2',
+          projectId: mockProjectId,
+          status: 'PENDING',
+          priority: 'MEDIUM',
+        },
+      ];
+
+      mockRepository.findUnique.mockResolvedValueOnce(mockProject);
+      mockTaskRepository.findMany.mockResolvedValueOnce(mockTasks);
+
+      const result = await service.getProjectStats(mockUserId, mockProjectId);
+
+      expect(result.totalTasks).toEqual(2);
+      expect(result.completedTasks).toEqual(1);
+      expect(result.pendingTasks).toEqual(1);
+      expect(result.completionPercentage).toEqual(50);
+    });
+
+    it('should return 0% completion for project with no tasks', async () => {
+      mockRepository.findUnique.mockResolvedValueOnce(mockProject);
+      mockTaskRepository.findMany.mockResolvedValueOnce([]);
+
+      const result = await service.getProjectStats(mockUserId, mockProjectId);
+
+      expect(result.totalTasks).toEqual(0);
+      expect(result.completedTasks).toEqual(0);
+      expect(result.pendingTasks).toEqual(0);
+      expect(result.completionPercentage).toEqual(0);
+    });
+
+    it('should throw NotFoundException if project does not exist', async () => {
+      mockRepository.findUnique.mockResolvedValueOnce(null);
+
+      await expect(service.getProjectStats(mockUserId, mockProjectId)).rejects.toThrow(
         NotFoundException,
       );
     });

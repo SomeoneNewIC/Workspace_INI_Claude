@@ -33,6 +33,47 @@ pnpm build passes
 
 pnpm test passes
 
+## Rule 1: Before Claiming Success
+
+A task is never complete until:
+
+```
+pnpm build
+pnpm test
+```
+
+both pass successfully.
+
+If either command fails:
+
+- task is not complete
+- do not claim success
+- continue fixing
+
+No exceptions.
+
+## Rule 2: Regression Prevention
+
+When fixing a bug or implementing a feature:
+
+1. Touch only files required for the change.
+
+2. After implementation run:
+
+```
+pnpm build
+pnpm test
+```
+
+3. Verify existing working functionality remains working.
+
+4. If build, tests, or previously working features break:
+
+- rollback the approach
+- redesign the solution
+
+No feature is complete if it introduces regressions.
+
 ## Documentation
 
 Documentation must never claim:
@@ -93,44 +134,3 @@ git commit -m "Add <package> to monorepo"
 # Verify only root .git remains
 Get-ChildItem -Recurse -Force -Filter ".git" -Directory
 ```
-Repository Rules
-Scope
-Claude may only modify files inside:
-
-INI_ToDoManager_V2/
-
-Claude may never modify:
-
-../ ../../ other repositories
-
-Development Process
-For every phase:
-
-Review specifications
-Implement
-Compile
-Fix compilation
-Run tests
-Generate summary
-Mandatory Validation
-Completion is forbidden unless:
-
-pnpm install passes
-
-pnpm build passes
-
-pnpm test passes
-
-Documentation
-Documentation must never claim:
-
-Production Ready
-Tests Passing
-Coverage %
-Deployment Complete
-unless verified by actual command output.
-
-Code Quality
-Must compile before continuing.
-
-No phase may start with existing compile errors.

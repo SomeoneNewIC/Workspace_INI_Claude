@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { useCreateTask } from '@/lib/hooks';
+import { useCreateTask, useProjects } from '@/lib/hooks';
 import Link from 'next/link';
 import { ErrorMessage } from '@/components/ErrorMessage';
 
@@ -12,7 +12,9 @@ export default function NewTaskPage() {
   const [priority, setPriority] = useState('MEDIUM');
   const [dueDate, setDueDate] = useState('');
   const [tags, setTags] = useState('');
+  const [projectId, setProjectId] = useState('');
   const createTask = useCreateTask();
+  const { data: projects = [] } = useProjects();
   const router = useRouter();
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -24,6 +26,7 @@ export default function NewTaskPage() {
         priority,
         dueDate: dueDate ? new Date(dueDate).toISOString() : undefined,
         tags: tags.split(',').map((t) => t.trim()).filter(Boolean),
+        projectId: projectId || undefined,
       });
       router.push('/tasks');
     } catch (error) {
@@ -97,6 +100,22 @@ export default function NewTaskPage() {
             className="w-full p-2 border rounded"
             placeholder="important, urgent, work"
           />
+        </div>
+
+        <div>
+          <label className="block text-sm font-semibold mb-2">Project (optional)</label>
+          <select
+            value={projectId}
+            onChange={(e) => setProjectId(e.target.value)}
+            className="w-full p-2 border rounded"
+          >
+            <option value="">None</option>
+            {projects.map((project) => (
+              <option key={project.id} value={project.id}>
+                {project.name}
+              </option>
+            ))}
+          </select>
         </div>
 
         <div className="flex gap-2 pt-4">

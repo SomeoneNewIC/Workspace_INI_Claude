@@ -1,16 +1,18 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { NotFoundException } from '@nestjs/common';
+import { NotFoundException, BadRequestException } from '@nestjs/common';
 import { TaskService } from './task.service';
-import { ITaskRepository } from '@/database/repository.interface';
+import { ITaskRepository, IProjectRepository } from '@/database/repository.interface';
 import { PrismaService } from '@/database/prisma.service';
 
 describe('TaskService', () => {
   let service: TaskService;
   let mockRepository: jest.Mocked<ITaskRepository>;
+  let mockProjectRepository: jest.Mocked<IProjectRepository>;
 
   const mockUserId = '550e8400-e29b-41d4-a716-446655440000';
   const mockTaskId = '550e8400-e29b-41d4-a716-446655440001';
   const mockOtherUserId = '550e8400-e29b-41d4-a716-446655440002';
+  const mockProjectId = '550e8400-e29b-41d4-a716-446655440003';
 
   const mockTask = {
     id: mockTaskId,
@@ -40,12 +42,25 @@ describe('TaskService', () => {
       search: jest.fn(),
     };
 
+    mockProjectRepository = {
+      create: jest.fn(),
+      findMany: jest.fn(),
+      findUnique: jest.fn(),
+      findFirst: jest.fn(),
+      update: jest.fn(),
+      delete: jest.fn(),
+    };
+
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         TaskService,
         {
           provide: 'TASK_REPOSITORY',
           useValue: mockRepository,
+        },
+        {
+          provide: 'PROJECT_REPOSITORY',
+          useValue: mockProjectRepository,
         },
         {
           provide: PrismaService,
@@ -91,6 +106,32 @@ describe('TaskService', () => {
       });
 
       expect(result.priority).toEqual('MEDIUM');
+    });
+
+    it('should validate project ownership when projectId provided', async () => {
+      const mockProject = { id: mockProjectId, userId: mockUserId, name: 'Test Project' };
+      const taskWithProject = { ...mockTask, projectId: mockProjectId };
+      mockProjectRepository.findUnique.mockResolvedValueOnce(mockProject);
+      mockRepository.create.mockResolvedValueOnce(taskWithProject);
+
+      const result = await service.createTask(mockUserId, {
+        title: 'Task in Project',
+        projectId: mockProjectId,
+      });
+
+      expect(result.projectId).toEqual(mockProjectId);
+      expect(mockProjectRepository.findUnique).toHaveBeenCalledWith(mockUserId, mockProjectId);
+    });
+
+    it('should throw BadRequestException if project does not exist', async () => {
+      mockProjectRepository.findUnique.mockResolvedValueOnce(null);
+
+      await expect(
+        service.createTask(mockUserId, {
+          title: 'Task in Project',
+          projectId: mockProjectId,
+        }),
+      ).rejects.toThrow(BadRequestException);
     });
   });
 
@@ -152,6 +193,32 @@ describe('TaskService', () => {
       await expect(
         service.updateTask(mockUserId, mockTaskId, { title: 'Updated' }),
       ).rejects.toThrow(NotFoundException);
+    });
+
+    it('should validate project ownership when projectId provided in update', async () => {
+      const mockProject = { id: mockProjectId, userId: mockUserId, name: 'Test Project' };
+      const updated = { ...mockTask, projectId: mockProjectId };
+      mockRepository.findUnique.mockResolvedValueOnce(mockTask);
+      mockProjectRepository.findUnique.mockResolvedValueOnce(mockProject);
+      mockRepository.update.mockResolvedValueOnce(updated);
+
+      const result = await service.updateTask(mockUserId, mockTaskId, {
+        projectId: mockProjectId,
+      });
+
+      expect(result.projectId).toEqual(mockProjectId);
+      expect(mockProjectRepository.findUnique).toHaveBeenCalledWith(mockUserId, mockProjectId);
+    });
+
+    it('should throw BadRequestException if project does not exist during update', async () => {
+      mockRepository.findUnique.mockResolvedValueOnce(mockTask);
+      mockProjectRepository.findUnique.mockResolvedValueOnce(null);
+
+      await expect(
+        service.updateTask(mockUserId, mockTaskId, {
+          projectId: mockProjectId,
+        }),
+      ).rejects.toThrow(BadRequestException);
     });
   });
 

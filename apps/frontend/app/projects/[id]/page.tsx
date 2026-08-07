@@ -1,6 +1,6 @@
 'use client';
 
-import { useProject, useUpdateProject, useDeleteProject, useTasks } from '@/lib/hooks';
+import { useProject, useUpdateProject, useDeleteProject, useProjectTasks, useProjectStats } from '@/lib/hooks';
 import { Loading } from '@/components/Loading';
 import { ErrorMessage } from '@/components/ErrorMessage';
 import Link from 'next/link';
@@ -11,13 +11,16 @@ export default function ProjectDetailPage() {
   const router = useRouter();
   const params = useParams();
   const projectId = params.id as string;
-  const { data: project, isLoading, error } = useProject(projectId);
-  const { data: tasks } = useTasks();
+  const { data: project, isLoading: projectLoading, error } = useProject(projectId);
+  const { data: projectTasks = [] } = useProjectTasks(projectId);
+  const { data: stats } = useProjectStats(projectId);
   const updateProject = useUpdateProject(projectId);
   const deleteProject = useDeleteProject();
   const [isEditing, setIsEditing] = useState(false);
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
+
+  const isLoading = projectLoading || !stats;
 
   if (isLoading) {
     return <Loading />;
@@ -26,8 +29,6 @@ export default function ProjectDetailPage() {
   if (error || !project) {
     return <ErrorMessage message={error instanceof Error ? error.message : 'Project not found'} />;
   }
-
-  const projectTasks = tasks?.filter((t) => t.projectId === projectId) || [];
 
   const handleUpdate = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -113,19 +114,24 @@ export default function ProjectDetailPage() {
 
           <div className="bg-white rounded-lg shadow p-6">
             <h2 className="text-lg font-semibold mb-4">Statistics</h2>
-            <div className="space-y-2">
+            <div className="space-y-4">
+              <div>
+                <p className="text-gray-600 mb-2">
+                  <span className="font-semibold">{stats?.totalTasks}</span> tasks in this project
+                </p>
+                <div className="w-full bg-gray-200 rounded-full h-2">
+                  <div
+                    className="bg-blue-500 h-2 rounded-full transition-all"
+                    style={{ width: `${stats?.completionPercentage || 0}%` }}
+                  ></div>
+                </div>
+                <p className="text-sm text-gray-500 mt-1">{stats?.completionPercentage}% complete</p>
+              </div>
               <p className="text-gray-600">
-                <span className="font-semibold">{projectTasks.length}</span> tasks in this project
+                <span className="font-semibold">{stats?.completedTasks}</span> completed
               </p>
               <p className="text-gray-600">
-                <span className="font-semibold">
-                  {projectTasks.filter((t) => t.status === 'COMPLETED').length}
-                </span> completed
-              </p>
-              <p className="text-gray-600">
-                <span className="font-semibold">
-                  {projectTasks.filter((t) => t.status === 'PENDING').length}
-                </span> pending
+                <span className="font-semibold">{stats?.pendingTasks}</span> pending
               </p>
             </div>
           </div>

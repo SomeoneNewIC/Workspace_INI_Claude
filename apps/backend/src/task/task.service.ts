@@ -1,7 +1,7 @@
-import { Injectable, ForbiddenException, NotFoundException, Inject } from '@nestjs/common';
+import { Injectable, ForbiddenException, NotFoundException, Inject, BadRequestException } from '@nestjs/common';
 import { Priority } from '@prisma/client';
 import { PrismaService } from '@/database/prisma.service';
-import { ITaskRepository } from '@/database/repository.interface';
+import { ITaskRepository, IProjectRepository } from '@/database/repository.interface';
 import { CreateTaskDto, UpdateTaskDto, TaskResponseDto } from './dto';
 
 @Injectable()
@@ -9,9 +9,17 @@ export class TaskService {
   constructor(
     private prisma: PrismaService,
     @Inject('TASK_REPOSITORY') private repository: ITaskRepository,
+    @Inject('PROJECT_REPOSITORY') private projectRepository: IProjectRepository,
   ) {}
 
   async createTask(userId: string, dto: CreateTaskDto): Promise<TaskResponseDto> {
+    if (dto.projectId) {
+      const project = await this.projectRepository.findUnique(userId, dto.projectId);
+      if (!project) {
+        throw new BadRequestException('Project not found or does not belong to this user');
+      }
+    }
+
     const task = await this.repository.create(userId, dto);
     return this.mapToResponse(task);
   }
@@ -36,6 +44,13 @@ export class TaskService {
 
     if (!task) {
       throw new NotFoundException('Task not found');
+    }
+
+    if (dto.projectId) {
+      const project = await this.projectRepository.findUnique(userId, dto.projectId);
+      if (!project) {
+        throw new BadRequestException('Project not found or does not belong to this user');
+      }
     }
 
     const updated = await this.repository.update(userId, taskId, dto);
